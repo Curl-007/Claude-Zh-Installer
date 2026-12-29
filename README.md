@@ -1,157 +1,110 @@
-# Claude Desktop 中文界面安装器（MSIX v19 体系 · 现场适配）
+# Claude Desktop 中文界面安装器（MSIX v20 体系 · 现场适配）
 
 为 **Microsoft Store / 侧载的 MSIX 版 Claude Desktop** 添加简体中文界面。
-
-不使用预打包的 asar：每台电脑运行时**现场检测版本结构**，用本机 asar 的词条 ID 生成匹配的中文资源，因此不会因版本差异把应用改坏；结构不符时直接中止，不改任何文件。
+不使用预打包的 asar：每台电脑运行时**现场检测版本结构**，用本机 asar 的词条 ID 生成匹配的中文词典，因此不会因版本差异把应用改坏。
 
 ## 适用条件
 
 | 条件 | 要求 |
 |---|---|
 | Claude 安装形态 | MSIX 版（安装在 `C:\Program Files\WindowsApps\Claude_*`） |
-| Claude 版本体系 | v19 系列（前端 i18n 为 FormatJS 哈希 ID 体系，`i18n/` 内没有 `en-US.json`；主进程 `app.asar` 内有 `resources/i18n/en-US.json`） |
+| Claude 版本体系 | v20 系列（前端 i18n 为 FormatJS 哈希 ID 体系，`i18n/` 内**没有** `en-US.json`；有 `index.html` + `frame-shell.html` 两份 catalog 门控） |
 | Node.js | **>= 22.7**（22.7–23.5 自动加 `--experimental-strip-types`，23.6+ 直接运行） |
-| 系统 | Windows 10/11 x64，安装时需管理员权限 |
-| 磁盘 | 至少 ~900 MB 空闲（备份约 570 MB + 临时文件数百 MB） |
+
+**Claude Desktop 版本记录**（本安装器已实测通过的包版本；新版本升级后结构可能变化，需重新验证）：
+
+| Claude Desktop 版本 | Electron | 适配状态 |
+|---|---|---|
+| `20.3155.2.0`（MSIX，PackageFullName `Claude_20.3155.2.0_x64__pzs8sxrjxfjjc`） | 45.8.2 | ✅ 已验证：安装 → 中文界面 → 回滚 → 重装 全流程通过（2026-12-29） |
 
 不适用的情形：
-
 - 旧版结构（`i18n/en-US.json` 存在）→ 用 [claude-zh-guard](https://github.com/kael-odin/claude-zh-guard) 原版
 - 传统安装版（`%LOCALAPPDATA%\Programs\Claude`）→ 用 [claude-cowork-cn](https://github.com/sheldum03/claude-cowork-cn) 的 `install.py`
-- macOS / Linux → 本项目仅针对 Windows MSIX 包
 
-## 快速开始
+## 使用方法
 
-1. 把整个文件夹拷到目标电脑（任意位置，路径不要含特殊字符）；或 `git clone` 本仓库。
-2. 在文件资源管理器中右键 `install.ps1` → **使用 PowerShell 运行**（脚本会自动请求 UAC 提权）。
-   也可以在 PowerShell 里执行：
+1. 把整个文件夹拷贝到目标电脑（任意位置，路径不要含特殊字符）。
+2. **双击 `install.ps1`**（或右键 → 以管理员身份运行；脚本也会自动请求 UAC）。
+3. 首次会自动下载/无需联网；约 2–4 分钟（含约 590 MB 备份）。
+4. 完成后 Claude 自动启动。首次启动需要先完成一次 locale 初始化，安装器会在约 12 秒后**自动重启一次**，届时界面为中文。
+   - 若任何时候又看到英文：关掉 Claude 再打开一次即可（`spa:locale` 已在首次启动时写为 `zh-CN`，重启后生效）；也可以打开 **设置 → 语言** 选一次「中文」。
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-
-3. 在 UAC 弹窗点“是”，等待 1–3 分钟（含约 570 MB 备份）。安装过程会先结束正在运行的 Claude。
-4. 完成后 Claude 自动启动，界面应为中文。
-
-### 可选参数
-
-| 参数 | 作用 |
-|---|---|
-| `-DryRun` | 只检测环境并打印将执行的操作，**不修改任何文件**（只读，不需要管理员） |
-| `-NoLaunch` | 安装完成后不自动启动 Claude |
-| `-Lang` | 目标语言代码，默认 `zh-CN` |
+只预览不修改：
 
 ```powershell
-# 只预览
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -DryRun
-
-# 安装但不启动
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -NoLaunch
+powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun
 ```
 
-## 安装器做了什么
+安装后不自动启动：加 `-NoLaunch`。
 
-1. **定位与体检**：通过 Appx 包信息/`WindowsApps\Claude_*` 找到安装目录，确认 `ion-dist.asar`、`app.asar`、`claude.exe` 存在；检查 Node 版本与磁盘空间。
-2. **备份**：把原始 `ion-dist.asar`、`app.asar`、`claude.exe` 复制到
-   `C:\ProgramData\ClaudeZhInstaller\backup-<时间戳>\`（约 570 MB）。
-3. **现场生成两个中文 asar**（`adapter.ts`）：
-   - `ion-dist.asar`（渲染进程 / 界面）：读取本机 `i18n/ja-JP.json` 等词条 ID 全集，与内置词典（约 5.9 万条）求交集，生成
-     `i18n/zh-CN.json`、`i18n/frame-shell/zh-CN.json`、`i18n/dynamic/zh-CN.json`，并把 `"zh-CN"` 加入包内语言白名单。
-   - `app.asar`（主进程 / 桌面外壳）：在 `resources/i18n/` 生成 `zh-CN.json`，并把 `zh-CN` 注册进主进程支持语言映射。
-   - **为什么两个都改**：渲染进程通过 IPC（`electronIntl.requestLocaleChange`）请求切语言，主进程只有在
-     `app.asar/resources/i18n/` 找到对应 catalog 才会接受；只改 `ion-dist.asar` 时请求被拒，界面会一直是英文。
-   - 两个 asar 都以流式重建方式写出（逐文件重算 integrity 块、自校验、原子落盘）。
-4. **SYSTEM 写入**：通过一次性计划任务以 `NT AUTHORITY\SYSTEM` 身份替换包内两个 asar，并改写 `claude.exe`
-   内嵌的**两条** asar 头部哈希（`app.asar` 与 `ion-dist.asar`，均为 `sha256(asar 头部 JSON)`），写完立即校验一致。
-   - 全程**不使用** `takeown`/`icacls` 改包文件 ACL——那会触发 MSIX 包保护，导致 native 模块加载失败、Claude 崩溃。
-5. **启动参数**：给开始菜单/桌面快捷方式追加 `--lang=zh-CN`（找不到官方快捷方式时新建桌面快捷方式）。
-6. **启动 Claude**。
+## 工作原理（为什么不会改坏）
 
-安装过程无网络访问（除 Claude 自身联网外），只在本地调用 Node 生成资源。
+v20 的语言选择链路与 v19 完全不同，安装器据此做了三件事：
 
-## 验证安装结果
+1. **现场生成两份 asar**：`adapter.ts` 解析本机 `ion-dist.asar` 与 `app.asar`，读取本机词条 ID 全集，与内置词典（简体中文）求交集：
+   - `ion-dist.asar` → 新增 `i18n/zh-CN.json`、`i18n/frame-shell/zh-CN.json`、`i18n/dynamic/zh-CN.json`，并把 `"zh-CN"` 加入包内 6 处语言白名单；
+   - `app.asar` → 新增 `resources/i18n/zh-CN.json`（直接复制官方 `zh-Hans.json` 的字节，用于主进程的原生界面/加载错误页）。
+   随后流式重建 asar（逐文件重算 integrity 块 + 自校验 + 原子落盘）。
+2. **首屏语言门控**：v20 的界面语言由 `index.html` 里的
+   `<meta name="i18n-catalogs" data-i18n-catalogs="de-DE:<hash>.<hash>,…">` 白名单决定，
+   哈希是 `sha256(i18n/<locale>.json)[0:12] + "." + sha256(i18n/dynamic/<locale>.json)[0:12]`；
+   `frame-shell.html` 另有一份 `data-shipped` + `data-catalogs`（8 位哈希）。
+   不在白名单里的 locale 会被归一化成 `en-US`，所以安装器会**按产物真实字节算出哈希**再追加 `zh-CN:` 条目。
+   同时注入一段首屏引导脚本：只有当白名单里确实有 `zh-CN:` 时，才把 `localStorage["spa:locale"]`
+   从「缺省 / en-US」改成 `zh-CN` —— 因为 v20 的 SPA 会先用 `spa:locale` 短路，白名单本身不会覆盖它。
+   未打补丁的版本里这段脚本是惰性的（不满足条件就什么都不做）。
+3. **SYSTEM 写入**：通过一次性计划任务以 `NT AUTHORITY\SYSTEM` 身份替换包内两份 asar 并改写 `claude.exe` 内嵌的两条完整性哈希（`resources\ion-dist.asar` / `resources\app.asar`，值为各自 asar 头部 JSON 的 `sha256`）。
+   - **重要**：绝不要用 `takeown`/`icacls` 修改包文件的 ACL——那会触发 MSIX 包保护，导致 native 模块加载失败、Claude 崩溃（本安装器已规避）。
+4. **不再使用 `--lang=`**：`--lang` 是 Chromium 层参数，对 v20 界面语言无效。安装器会清掉快捷方式里的 `--lang`，并把失效的旧目标修正回真实 `claude.exe`；应用通过 `explorer.exe shell:AppsFolder\<PFN>!Claude` 启动。
+5. `config.json` 的 `locale` 由安装器以**当前用户身份**写成 `zh-CN`（写入前备份、写完校验键数不变）。注意应用会在启动/退出时自己改写该文件，安装器的写入属**尽力而为**；它只影响主进程的小窗口与原生文案，**不影响主界面**——主界面走上面的首屏链路。
+6. **首次启动与重启**：第一次启动时 catalog 缓存还没建立、首屏 locale store 尚未落盘，界面可能先显示英文；安装器在首次启动约 12 秒后自动重启一次，第二次启动即为中文。之后每次启动都直接是中文。
 
-- **看界面**：Claude 主界面应为中文（侧栏“任务 / 计划任务 / 查看已归档”、输入框“描述任务或提出问题”等）。
-- **看日志**：`%LOCALAPPDATA%\Claude-3p\logs\main.log` 中不应出现
-  `No catalog for locale 'zh-CN', using 'en-US'`；出现说明主进程 catalog 未注入成功。
-- **看产物**：备份目录应存在；`C:\ProgramData\ClaudeZhInstaller\system-writer-<时间戳>.log` 末行应为
-  `system writer done ok`，且包含 `VERIFY OK`。
-- **复核哈希**（可选，会自检并在不一致时修正）：
+## 回滚
 
+安装时备份会自动保存到：
+
+```
+C:\ProgramData\ClaudeZhInstaller\backup-<时间戳>\
+```
+
+内容：`ion-dist-orig.asar`、`app-orig.asar`、`claude-orig.exe`、`config-orig.json`。
+
+恢复英文原版：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File rollback.ps1 -BackupDir "C:\ProgramData\ClaudeZhInstaller\backup-<时间戳>"
+```
+
+## 注意与限制
+
+- **Claude 自动更新会覆盖补丁**：更新替换 asar 后中文失效（界面回英文）。重新运行 `install.ps1` 即可重新适配。若希望更新后不中断，可在 Claude 设置中关闭自动更新。
+- **词典覆盖率有限**：未命中的长文案回退官方英文，属正常现象。
+- **备份占用约 590 MB**：每次安装都会在 `C:\ProgramData\ClaudeZhInstaller\backup-*` 留一份约 566 MB 的备份，多次安装会累积；确认稳定后可删除旧的。备份文件属 `SYSTEM`，在普通 PowerShell/资源管理器里删除会「拒绝访问」，请用**以管理员身份运行**的 PowerShell 删除。
+- **首屏引导脚本会写 `localStorage["spa:locale"]="zh-CN"`**：回滚 asar 后该键仍可能残留，但原版白名单里没有 `zh-CN`，会回退 `en-US`，不会造成异常（已实测回滚后界面为英文、无崩溃）；想清掉可在 Claude 里重新选一次语言。
+- **若安装后 Claude 崩溃**（仅在使用 ACL 提权方式的旧流程出现过）：
   ```powershell
-  node .\update-exe-hash.ts --pkg "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc"
+  Add-AppxPackage -Register "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\AppxManifest.xml" -DisableDevelopmentMode
+  icacls "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\app\resources\ion-dist.asar" /reset
+  icacls "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\app\claude.exe" /reset
   ```
+- 本工具仅修改本机安装目录内的资源文件、快捷方式与本机 `config.json`，不发送任何数据（除 Node 本地执行外无网络访问）。
 
-## 回滚（恢复英文原版）
+## 版本与更新记录
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\rollback.ps1 -BackupDir "C:\ProgramData\ClaudeZhInstaller\backup-<时间戳>"
-```
-
-回滚同样以 SYSTEM 身份还原两个 asar 与 `claude.exe`（哈希随之恢复），并清除快捷方式的 `--lang` 参数后启动 Claude。
-
-完全卸载：回滚后删除 `C:\ProgramData\ClaudeZhInstaller\` 即可（内含备份与临时目录，由提权进程创建，删除需管理员权限）。
-
-## 常见问题
-
-**安装完成后界面仍是英文？**
-先完全退出 Claude（含托盘图标）再启动。仍为英文时检查 `main.log` 是否报 `No catalog for locale 'zh-CN'`；
-若是，说明 `app.asar` 的 catalog 没写进去，重新运行 `install.ps1`。
-
-**安装窗口一闪而过 / 没有任何输出？**
-失败信息会写入 `C:\ProgramData\ClaudeZhInstaller\install-<时间戳>.log` 与 `work-<时间戳>\adapter*.log`，先看这两个文件。
-本版本已修复两个曾导致中途退出的问题：PowerShell 5.1 下原生 stderr 重定向触发 `NativeCommandError`，
-以及 `schtasks /TR` 的 261 字符命令行上限（改用 `Register-ScheduledTask`）。
-
-**Claude 更新后界面变回英文？**
-更新会替换两个 asar，属于预期现象；重新运行 `install.ps1` 即可重新适配。不希望中断可在 Claude 设置中关闭自动更新。
-
-**安装后 Claude 崩溃？**
-仅在使用 ACL 提权方式的旧流程出现过。可重新注册包并重置权限：
-
-```powershell
-Add-AppxPackage -Register "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\AppxManifest.xml" -DisableDevelopmentMode
-icacls "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\app\resources\ion-dist.asar" /reset
-icacls "C:\Program Files\WindowsApps\Claude_<版本>_x64__pzs8sxrjxfjjc\app\claude.exe" /reset
-```
-
-**提示“未找到可修改的官方快捷方式”？**
-MSIX 的开始菜单快捷方式不在常规路径，安装器会改为在桌面创建 `Claude (中文).lnk`（带 `--lang=zh-CN`），属正常回退。
-
-**安装后被启动的 Claude 是管理员权限？**
-安装器以提权身份收尾启动 Claude，当前实例即为管理员权限。完全退出后从桌面/开始菜单快捷方式启动，即恢复普通权限。
-
-## 限制与已知问题
-
-- **词典覆盖率约 73%**：未命中的长文案回退官方英文，属正常现象。
-- **主进程词条覆盖较低**：`app.asar` 自带 `en-US.json` 共 2529 条，词典命中约 194 条，因此原生菜单/托盘/对话框仍以英文为主；界面主体（渲染进程）为中文。
-- 部分术语在词典中保留英文（如 `Artifacts`）；`Start from scratch` 等少数新增词条尚无译文。
-- 仅支持 v19 系列 MSIX 结构；结构不符时会安全退出（退出码 2），不修改任何文件。
-- 每次安装产生约 570 MB 备份和数百 MB 临时文件（`work-<时间戳>`），确认稳定后可清理。
-
-## 安全说明
-
-本工具需要以 SYSTEM 身份改写应用包内文件并修改 `claude.exe` 中的完整性哈希，这是 MSIX 包保护下的必要手段，也意味着**它拥有很高的本机权限**：
-
-- 只修改上述两个 asar、`claude.exe` 内两条哈希与快捷方式参数，不改 ACL，不写系统目录以外位置；
-- 修改前完整备份，可用 `rollback.ps1` 还原；
-- 无网络访问，不收集/上传任何数据；
-- 脚本与生成逻辑全部开源，可自行审阅后再运行。
-
-**静态审计记录（Mimosa deep，2026-12-23）**：
-
-- scanId：`scan-2026-12-23T13-37-54.902Z-4b0d224d45cf`，seal：`sha256:47d1ae4b…eac4f9bc`
-- 结果：**0 findings**，但覆盖为 `partial`、runStatus 为 `inconclusive`（仅解析 4 个文件，调用图不完整）
-- 因此该记录**不能作为“项目安全”的证明**；PowerShell 脚本行为请以源码为准。
+- **v20 适配（2026-12-29）**：Claude Desktop 升级到 `20.3155.2.0`（Electron 45.8.2），前端改为 `index.html` + `frame-shell.html` 双 catalog 门控 + `spa:locale` 优先。
+  - 修复根因：白名单里虽有 `zh-CN`，但 `localStorage["spa:locale"]` 已存 `en-US` 会短路，界面仍英文；现由首屏引导脚本在白名单含 `zh-CN:` 时改写。
+  - 修复 `schtasks /TR` 261 字符上限导致的写入任务创建失败（改为短路径 runner）。
+  - 修复首次启动时序：首次启动 catalog 未就绪，安装器 12 秒后自动重启一次。
+  - 本机实测：两份 asar 头部哈希与产物一致、exe 内双 marker 同步、leveldb `spa:locale=zh-CN`、回滚回基线且无崩溃。
 
 ## 文件结构
 
 ```
 claude-zh-installer/
-├── install.ps1           # 一键安装入口（自动提权；-DryRun/-NoLaunch/-Lang）
+├── install.ps1           # 一键安装入口（自动提权）
 ├── rollback.ps1          # 回滚入口
-├── adapter.ts            # 现场生成中文资源（渲染进程 + 主进程两种模式）
-├── update-exe-hash.ts    # 更新/校验 exe 内嵌的全部 asar 完整性哈希
+├── adapter.ts            # 现场生成中文 asar（ion-dist + app）
+├── update-exe-hash.ts    # 更新 exe 内嵌完整性哈希（双条目）
 ├── system-writer.ps1     # SYSTEM 身份写入（由计划任务调用）
 ├── system-restore.ps1    # SYSTEM 身份恢复
 ├── lib/
@@ -168,4 +121,3 @@ claude-zh-installer/
 - [claude-zh-guard](https://github.com/kael-odin/claude-zh-guard)（MIT）：asar 重建引擎、exe 哈希工具、词典同步
 - [javaht/claude-desktop-zh-cn](https://github.com/javaht/claude-desktop-zh-cn)：中文词典来源
 - 本项目为非官方汉化工具，与 Anthropic 无关；使用需遵守 Claude Desktop 使用条款，风险自担。
-- 仓库暂未附带独立 LICENSE 文件；如需再分发，请先确认许可范围。
