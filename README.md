@@ -15,7 +15,8 @@
 
 | Claude Desktop 版本 | Electron | 适配状态 |
 |---|---|---|
-| `20.3155.2.0`（MSIX，PackageFullName `Claude_20.3155.2.0_x64__pzs8sxrjxfjjc`） | 45.8.2 | ✅ 已验证：安装 → 中文界面 → 回滚 → 重装 全流程通过（2026-12-29） |
+| `20.3155.2.0`（MSIX） | 45.8.2 | ✅ 已验证：安装 → 中文界面 → 回滚 → 重装 全流程通过（2026-12-29） |
+| `20.10192.0.0`（MSIX，PackageFullName `Claude_20.10192.0.0_x64__pzs8sxrjxfjjc`） | 45.8.2 | ✅ 已验证：自动升级覆盖后重装、重复构建幂等、词典命中、自动更新禁用与登录守卫（2026-12-30） |
 
 不适用的情形：
 - 旧版结构（`i18n/en-US.json` 存在）→ 用 [claude-zh-guard](https://github.com/kael-odin/claude-zh-guard) 原版
@@ -37,13 +38,42 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun
 
 安装后不自动启动：加 `-NoLaunch`。
 
+安装器默认写入 `disableAutoUpdates=true`，避免 Claude 的 MSIX 自动升级再次覆盖中文
+`asar`。需要保留自动更新时显式传入 `-EnableAutoUpdates`；升级后重新运行
+`install.ps1` 即可。
+
+### 登录自动修复守卫
+
+可选注册一个登录触发的 SYSTEM 计划任务。它检查当前 Claude MSIX 版本和中文资源标记：
+版本变化或 `asar` 被官方包覆盖时，自动调用受保护的安装器副本重新汉化。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File install-guard.ps1 `
+  -TaskName "ClaudeZhInstallerGuard"
+```
+
+立即试跑并检查最近结果：
+
+```powershell
+Start-ScheduledTask -TaskName "ClaudeZhInstallerGuard"
+Get-ScheduledTaskInfo -TaskName "ClaudeZhInstallerGuard"
+Get-Content C:\ProgramData\ClaudeZhInstaller\logs\guard-*.log -Tail 20
+```
+
+卸载计划任务（保留 ProgramData 下的受保护载荷副本）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File install-guard.ps1 -Uninstall
+```
+
 ## 工作原理（为什么不会改坏）
 
 v20 的语言选择链路与 v19 完全不同，安装器据此做了三件事：
 
-1. **现场生成两份 asar**：`adapter.ts` 解析本机 `ion-dist.asar` 与 `app.asar`，读取本机词条 ID 全集，与内置词典（简体中文）求交集：
-   - `ion-dist.asar` → 新增 `i18n/zh-CN.json`、`i18n/frame-shell/zh-CN.json`、`i18n/dynamic/zh-CN.json`，并把 `"zh-CN"` 加入包内 6 处语言白名单；
-   - `app.asar` → 新增 `resources/i18n/zh-CN.json`（直接复制官方 `zh-Hans.json` 的字节，用于主进程的原生界面/加载错误页）。
+1. **现场生成两份 asar**：`adapter.ts` 解析本机 `ion-dist.asar` 与 `app.asar`，读取本机词条 ID 全集，按 `main` / `frame-shell` / `dynamic` 三类合并词典并求交集：
+   - `ion-dist.asar` → 新增 `i18n/zh-CN.json`、`i18n/frame-shell/zh-CN.json`、`i18n/dynamic/zh-CN.json`，并把 `"zh-CN"` 加入包内语言白名单；
+   - 上游 `javaht/claude-desktop-zh-cn` 1.4.39（MIT）词库加入 `dict/upstream/`，并注入 `dynamic-zh-CN.js` 运行时补词层，处理动态下发的固定文案与模型标签；
+   - `app.asar` → 新增 `resources/i18n/zh-CN.json`（以官方 `zh-Hans.json` 为底，用上游词库补齐缺失键，用于主进程的原生界面/加载错误页）。
    随后流式重建 asar（逐文件重算 integrity 块 + 自校验 + 原子落盘）。
 2. **首屏语言门控**：v20 的界面语言由 `index.html` 里的
    `<meta name="i18n-catalogs" data-i18n-catalogs="de-DE:<hash>.<hash>,…">` 白名单决定，
@@ -58,6 +88,8 @@ v20 的语言选择链路与 v19 完全不同，安装器据此做了三件事�
 4. **不再使用 `--lang=`**：`--lang` 是 Chromium 层参数，对 v20 界面语言无效。安装器会清掉快捷方式里的 `--lang`，并把失效的旧目标修正回真实 `claude.exe`；应用通过 `explorer.exe shell:AppsFolder\<PFN>!Claude` 启动。
 5. `config.json` 的 `locale` 由安装器以**当前用户身份**写成 `zh-CN`（写入前备份、写完校验键数不变）。注意应用会在启动/退出时自己改写该文件，安装器的写入属**尽力而为**；它只影响主进程的小窗口与原生文案，**不影响主界面**——主界面走上面的首屏链路。
 6. **首次启动与重启**：第一次启动时 catalog 缓存还没建立、首屏 locale store 尚未落盘，界面可能先显示英文；安装器在首次启动约 12 秒后自动重启一次，第二次启动即为中文。之后每次启动都直接是中文。
+7. **重复运行与幂等**：已经打过旧补丁的 asar 也可以作为输入；适配器会替换旧的 `zh-CN:<hash>` 条目、修复旧版 `frame-shell` meta 的残余片段，并复用已注入的运行时层。连续两次构建的产物哈希一致。
+8. **自动更新防护**：安装器默认写入 `disableAutoUpdates=true`，应用日志会确认 `Auto-updates disabled by enterprise policy`；登录守卫则在版本变化或资源标记缺失时自动重装。
 
 ## 回滚
 
@@ -77,8 +109,8 @@ powershell -ExecutionPolicy Bypass -File rollback.ps1 -BackupDir "C:\ProgramData
 
 ## 注意与限制
 
-- **Claude 自动更新会覆盖补丁**：更新替换 asar 后中文失效（界面回英文）。重新运行 `install.ps1` 即可重新适配。若希望更新后不中断，可在 Claude 设置中关闭自动更新。
-- **词典覆盖率有限**：未命中的长文案回退官方英文，属正常现象。
+- **自动更新仍可能绕过应用内策略**（例如 Store 强制更新）：更新替换 asar 后中文失效。默认已写入 `disableAutoUpdates=true`；登录守卫也会在下次登录时检查版本并自动修复。也可以随时手工重跑 `install.ps1`。
+- **翻译覆盖**：当前 `20.10192.0.0` 实测主 catalog `43,514/44,173`（98.51%）、frame-shell `3,203/3,223`（99.38%）、dynamic `42/42`（100%）；另对前端 JS 中未走 message ID 的硬编码文案执行结构化替换，修改 449 个 JS、替换 2,562 处，全部通过逐文件语法检查。极少数缺失 ID、动态下发文本、日志/技术错误文案和 `Artifacts` 等产品术语仍可能显示英文。
 - **备份占用约 590 MB**：每次安装都会在 `C:\ProgramData\ClaudeZhInstaller\backup-*` 留一份约 566 MB 的备份，多次安装会累积；确认稳定后可删除旧的。备份文件属 `SYSTEM`，在普通 PowerShell/资源管理器里删除会「拒绝访问」，请用**以管理员身份运行**的 PowerShell 删除。
 - **首屏引导脚本会写 `localStorage["spa:locale"]="zh-CN"`**：回滚 asar 后该键仍可能残留，但原版白名单里没有 `zh-CN`，会回退 `en-US`，不会造成异常（已实测回滚后界面为英文、无崩溃）；想清掉可在 Claude 里重新选一次语言。
 - **若安装后 Claude 崩溃**（仅在使用 ACL 提权方式的旧流程出现过）：
@@ -96,6 +128,17 @@ powershell -ExecutionPolicy Bypass -File rollback.ps1 -BackupDir "C:\ProgramData
   - 修复 `schtasks /TR` 261 字符上限导致的写入任务创建失败（改为短路径 runner）。
   - 修复首次启动时序：首次启动 catalog 未就绪，安装器 12 秒后自动重启一次。
   - 本机实测：两份 asar 头部哈希与产物一致、exe 内双 marker 同步、leveldb `spa:locale=zh-CN`、回滚回基线且无崩溃。
+- **词典补齐与自动更新防护（2026-12-30）**：Claude 自动升级到 `20.10192.0.0` 后
+  `asar` 被整包覆盖，界面恢复英文；本次从根因处理：
+  - 合入 `javaht/claude-desktop-zh-cn` 1.4.39 上游词库，主/frame/dynamic catalog 覆盖率提升至
+    98.51% / 99.38% / 100%，并注入动态补词层；
+  - 新增前端硬编码文案替换层；修正多匹配跳过时误删前缀的问题，最终产物修改 449 个 JS、
+    替换 2,562 处，451 个变更 JS 全部通过语法检查，原包输入与旧补丁输入重复构建哈希一致；
+  - 修复旧补丁输入下 hash 不刷新、`frame-shell` meta 偏移残留以及重复运行会继续膨胀的问题；
+  - 安装器默认禁用自动更新，应用日志已验证 `Auto-updates disabled by enterprise policy`；
+  - 注册 `ClaudeZhInstallerGuard` SYSTEM 登录任务，载荷 22 个文件 SHA-256 校验通过，当前包
+    检查为 `patched=True` 且无动作；
+  - 重复构建三轮的 `ion-dist.asar` / `app.asar` 哈希完全一致，部署产物与构建件逐字节一致。
 
 ## 文件结构
 
@@ -103,6 +146,8 @@ powershell -ExecutionPolicy Bypass -File rollback.ps1 -BackupDir "C:\ProgramData
 claude-zh-installer/
 ├── install.ps1           # 一键安装入口（自动提权）
 ├── rollback.ps1          # 回滚入口
+├── guard.ps1             # 登录守卫：检测版本变化/标记缺失并自动修复
+├── install-guard.ps1     # 受保护载荷快照 + SYSTEM 计划任务注册/卸载
 ├── adapter.ts            # 现场生成中文 asar（ion-dist + app）
 ├── update-exe-hash.ts    # 更新 exe 内嵌完整性哈希（双条目）
 ├── system-writer.ps1     # SYSTEM 身份写入（由计划任务调用）
@@ -111,8 +156,9 @@ claude-zh-installer/
 │   ├── asar.ts           # asar 解析/流式重建（来自 claude-zh-guard, MIT）
 │   └── exeinteg.ts       # exe 内嵌哈希定位与改写（来自 claude-zh-guard, MIT）
 ├── dict/
-│   ├── frontend-zh-CN.json        # 简体中文主词典（来自 javaht/claude-desktop-zh-cn 体系, MIT）
-│   └── frontend-extra-zh-CN.json  # 人工补充词条
+│   ├── frontend-zh-CN.json        # 本地主词典
+│   ├── frontend-extra-zh-CN.json  # 本地补充词条
+│   └── upstream/                  # javaht/claude-desktop-zh-cn 1.4.39 快照（MIT）
 └── README.md
 ```
 

@@ -75,6 +75,18 @@ if ((Test-Path -LiteralPath $cfgBak) -and (Test-Path -LiteralPath (Split-Path $c
   Copy-Item -LiteralPath $cfgBak -Destination $cfgPath -Force
   Ok "config.json 已恢复"
 }
+$cfgLibraryBackup = Join-Path $BackupDir 'configLibrary'
+$cfgLibraryPath = Join-Path $env:LOCALAPPDATA 'Claude-3p\configLibrary'
+if (Test-Path -LiteralPath $cfgLibraryBackup) {
+  Copy-Item -Path (Join-Path $cfgLibraryBackup '*') -Destination $cfgLibraryPath -Recurse -Force
+  Ok "configLibrary 已恢复"
+} else {
+  $policy = 'HKCU:\SOFTWARE\Policies\Claude'
+  if (Test-Path $policy) {
+    Remove-ItemProperty -Path $policy -Name 'disableAutoUpdates' -ErrorAction SilentlyContinue
+    Ok '已移除本安装器写入的 disableAutoUpdates 策略'
+  }
+}
 
 Step '清除快捷方式启动参数...'
 $ws = New-Object -ComObject WScript.Shell

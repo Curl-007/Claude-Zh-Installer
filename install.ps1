@@ -6,6 +6,7 @@
 param(
   [switch]$DryRun,
   [switch]$NoLaunch,
+  [switch]$EnableAutoUpdates,
   [string]$Lang = 'zh-CN'
 )
 
@@ -39,6 +40,8 @@ if (-not $isAdmin -and -not $DryRun) {
   $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
   if ($DryRun) { $argList += '-DryRun' }
   if ($NoLaunch) { $argList += '-NoLaunch' }
+  if ($EnableAutoUpdates) { $argList += '-EnableAutoUpdates' }
+  if ($Lang -ne 'zh-CN') { $argList += @('-Lang', $Lang) }
   Start-Process powershell -Verb RunAs -ArgumentList $argList
   exit 0
 }
@@ -129,6 +132,10 @@ Copy-Item -LiteralPath $asar    -Destination (Join-Path $backupDir 'ion-dist-ori
 Copy-Item -LiteralPath $appAsar -Destination (Join-Path $backupDir 'app-orig.asar')      -Force
 Copy-Item -LiteralPath $exe     -Destination (Join-Path $backupDir 'claude-orig.exe')    -Force
 if (Test-Path -LiteralPath $cfgPath) { Copy-Item -LiteralPath $cfgPath -Destination (Join-Path $backupDir 'config-orig.json') -Force }
+$cfgLibraryPath = Join-Path $env:LOCALAPPDATA 'Claude-3p\configLibrary'
+if (Test-Path -LiteralPath $cfgLibraryPath) {
+  Copy-Item -LiteralPath $cfgLibraryPath -Destination (Join-Path $backupDir 'configLibrary') -Recurse -Force
+}
 Ok '备份完成'
 
 Start-Transcript -LiteralPath $installLog -Force | Out-Null
@@ -226,6 +233,41 @@ if (Test-Path -LiteralPath $cfgPath) {
   Ok "config.json locale=$Lang（键数 $after 未变）"
 } else {
   Warn "未找到 $cfgPath（Claude 尚未启动过），跳过"
+}
+
+# ---------- 7.5) 禁止自动更新：避免 MSIX 整包升级覆盖中文 asar ----------
+Step '设置 Claude 自动更新策略...'
+if ($EnableAutoUpdates) {
+  Warn '本次按 -EnableAutoUpdates 保留自动更新；升级后需重新运行本安装器'
+} else {
+  $disableResult = $null
+  if (Test-Path -LiteralPath $cfgLibraryPath) {
+    $metaPath = Join-Path $cfgLibraryPath '_meta.json'
+    if (Test-Path -LiteralPath $metaPath) {
+      try {
+        $meta = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $appliedId = ([string]$meta.appliedId).Trim()
+        $appliedCfg = if ($appliedId) { Join-Path $cfgLibraryPath "$appliedId.json" } else { $null }
+        if ($appliedCfg -and (Test-Path -LiteralPath $appliedCfg)) {
+          $nodeSetUpdate = "const fs=require('fs');const p=process.argv[1];const o=JSON.parse(fs.readFileSync(p,'utf8'));const before=o.disableAutoUpdates;o.disableAutoUpdates=true;fs.writeFileSync(p,JSON.stringify(o,null,2)+'\n',{encoding:'utf8'});console.log(JSON.stringify({before,after:o.disableAutoUpdates}))"
+          $disableResult = (& $node -e $nodeSetUpdate $appliedCfg 2>&1 | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $disableResult -notmatch '"after":true') {
+            Fail "写入第三方面板配置 disableAutoUpdates 失败：$disableResult"
+          } else {
+            Ok "已在当前配置（$appliedId）写入 disableAutoUpdates=true"
+          }
+        }
+      } catch {
+        Warn "解析 configLibrary 失败，跳过配置库策略：$($_.Exception.Message)"
+      }
+    }
+  }
+  if (-not $disableResult -or $disableResult -notmatch '"after":true') {
+    $policy = 'HKCU:\SOFTWARE\Policies\Claude'
+    New-Item -Path $policy -Force | Out-Null
+    New-ItemProperty -Path $policy -Name 'disableAutoUpdates' -Value 1 -PropertyType DWord -Force | Out-Null
+    Ok "已写入注册表策略: $policy\disableAutoUpdates=1"
+  }
 }
 
 # ---------- 8) 启动 ----------

@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T11:20:03+09:00",
+  "upstream": {
+    "repository": "https://github.com/javaht/claude-desktop-zh-cn",
+    "commit": "b57e76e692bf255ec2356dfd018f521e9a6c1d1e",
+    "release": "1.4.39",
+    "commitDate": "2026-12-26T12:52:35+08:00",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2025 javaht",
+    "licenseFile": "LICENSE"
+  },
+  "target": {
+    "product": "Claude Desktop",
+    "packageFullName": "Claude_20.10192.0.0_x64__pzs8sxrjxfjjc",
+    "version": "20.10192.0.0",
+    "unpatchedBaseline": {
+      "ionDistAsar": {
+        "path": "C:\\ProgramData\\ClaudeZhInstaller\\backup-20261230-110720\\ion-dist-orig.asar",
+        "bytes": 187458669,
+        "sha256": "9407423e0f6fac2babf098a1e293f8f7f0ed30072568301c8783a797ac3e3a87"
+      },
+      "appAsar": {
+        "path": "C:\\ProgramData\\ClaudeZhInstaller\\backup-20261230-110720\\app-orig.asar",
+        "bytes": 163693401,
+        "sha256": "7067e6acdd545814b5cb635fbeb9ea563fbfb04bfd2028de96f2f33068896363"
+      }
+    }
+  },
+  "files": [
+    {
+      "name": "frontend-zh-CN.json",
+      "bytes": 5749684,
+      "sha256": "6a8e41ad7543eefdc746b6aaebc5a6715ddab5eafb6c212f65c1b3e55c89b9a4",
+      "structure": {
+        "type": "object",
+        "keyType": "FormatJS message id (string)",
+        "valueType": "string",
+        "entries": 74646,
+        "emptyValues": 0
+      },
+      "purpose": "主界面 catalog 词库；写入 ion-dist.asar 的 i18n/zh-CN.json，并作为 frame-shell 合并链的基础词库",
+      "coverage": {
+        "target": "ion-dist.asar i18n/ja-JP.json",
+        "hit": 43513,
+        "total": 44173,
+        "percent": 98.51
+      }
+    },
+    {
+      "name": "frame-shell-zh-CN.json",
+      "bytes": 245633,
+      "sha256": "f1a3ada929f74b343114ecc22e797e6edc75487711fd209d4d71d5de616196d5",
+      "structure": {
+        "type": "object",
+        "keyType": "FormatJS message id (string)",
+        "valueType": "string",
+        "entries": 3610,
+        "emptyValues": 0
+      },
+      "purpose": "框架壳层（菜单、窗口控件等）词库；写入 i18n/frame-shell/zh-CN.json，并在 frame 合并链中最后覆盖",
+      "coverage": {
+        "target": "ion-dist.asar i18n/frame-shell/ja-JP.json",
+        "hit": 3174,
+        "total": 3223,
+        "percent": 98.48
+      }
+    },
+    {
+      "name": "dynamic-zh-CN.json",
+      "bytes": 2794,
+      "sha256": "1baad9b744a0a22ca83a816f09b5b5650eb1133307f306376c8cda1e30c35645",
+      "structure": {
+        "type": "object",
+        "keyType": "FormatJS message id (string)",
+        "valueType": "string",
+        "entries": 55,
+        "emptyValues": 0
+      },
+      "purpose": "动态文案词库；写入 ion-dist.asar 的 i18n/dynamic/zh-CN.json",
+      "coverage": {
+        "target": "ion-dist.asar i18n/dynamic/ja-JP.json",
+        "hit": 42,
+        "total": 42,
+        "percent": 100
+      }
+    },
+    {
+      "name": "desktop-zh-CN.json",
+      "bytes": 87131,
+      "sha256": "5d9dde5f2508c1d1e9c56bf7d747e3600dd301abbd0204a63f9291573101ce09",
+      "structure": {
+        "type": "object",
+        "keyType": "string message id",
+        "valueType": "string",
+        "entries": 1209,
+        "emptyValues": 0
+      },
+      "purpose": "桌面主进程壳层词库；补全 app.asar 的 resources/i18n/zh-CN.json（以内置 zh-Hans.json 为底），也参与 frame-shell 合并链",
+      "coverage": {
+        "target": "app.asar resources/i18n/en-US.json & zh-Hans.json（按 ID 交集）",
+        "appEnUsOverlap": 801,
+        "appEnUsTotal": 2601,
+        "appEnUsPercent": 30.8,
+        "appZhHansOverlap": 788,
+        "appZhHansTotal": 2582,
+        "appZhHansPercent": 30.52,
+        "note": "壳层补充层，不覆盖主界面 catalog"
+      }
+    },
+    {
+      "name": "desktop-extra-zh-CN.json",
+      "bytes": 443710,
+      "sha256": "462685ad5249ee944269ef46b9e9f53e50d88388d6661b85aab2317b2762dab9",
+      "structure": {
+        "type": "object",
+        "keyType": "string message id",
+        "valueType": "string",
+        "entries": 6090,
+        "emptyValues": 0
+      },
+      "purpose": "桌面/第三方设置页与 /setup-desktop-3p 相关补充词库；参与 frame-shell 合并链并补充主 catalog 缺失项",
+      "coverage": {
+        "target": "/setup-desktop-3p 静态 import 闭包（129 个 JS 文件，2732 个唯一消息 ID）",
+        "hit": 2224,
+        "total": 2732,
+        "percent": 81.41,
+        "overlaps": {
+          "mainCatalog": 5300,
+          "frameShellCatalog": 211,
+          "dynamicCatalog": 38,
+          "appEnUs": 82,
+          "appZhHans": 82
+        }
+      }
+    },
+    {
+      "name": "frontend-js-zh-CN.json",
+      "bytes": 145969,
+      "sha256": "f981a50ae976cb18f2cc65e3511eaa36e5450c05c8eb0ebc4a004e1d643bd9d3",
+      "structure": {
+        "type": "object",
+        "keyType": "FormatJS message id (string)",
+        "valueType": "string",
+        "entries": 1943,
+        "emptyValues": 0
+      },
+      "purpose": "JS 中 defaultMessage 出现的 JS-only 消息 ID 补词；参与主/frame/dynamic 合并链",
+      "coverage": {
+        "target": "JS 中存在但不在主 catalog 的 JS-only 消息 ID",
+        "hit": 661,
+        "total": 686,
+        "percent": 96.36,
+        "note": "扫描 6350 个 JS 文件、11891 处 defaultMessage、10496 个唯一 ID"
+      }
+    },
+    {
+      "name": "frontend-hardcoded-zh-CN.json",
+      "bytes": 1242507,
+      "sha256": "d23d041f1e19ae0a2dda2f1c4af84a28834ca7440300b80f239deddc6a96b85b",
+      "structure": {
+        "type": "array",
+        "itemType": "[source: string, target: string]",
+        "entries": 5154,
+        "uniqueSources": 5154
+      },
+      "purpose": "硬编码英文字面量到中文的替换规则，留待结构化字面量替换层接入；不是按消息 ID 索引的字典，不能并入 catalog 合并",
+      "coverage": {
+        "target": "未补丁 ion-dist.asar 中 JS 精确字面量匹配（规则级）",
+        "matchedRules": 2174,
+        "totalRules": 5154,
+        "percent": 42.18
+      }
+    },
+    {
+      "name": "statsig-zh-CN.json",
+      "bytes": 2408,
+      "sha256": "c778fa95fccc11e8bc8497fce41dded336948df8d6f4cd98d3226c6ba26f8b4e",
+      "structure": {
+        "type": "object",
+        "keyType": "string message id",
+        "valueType": "string",
+        "entries": 46,
+        "emptyValues": 0
+      },
+      "purpose": "Statsig 功能开关/实验文案词典；dynamic 合并链的兼容性备用资源",
+      "coverage": {
+        "status": "not-applicable",
+        "reason": "当前 20.10192.0.0 包内没有 i18n/statsig catalog，当前目标不可激活"
+      }
+    },
+    {
+      "name": "frontend-runtime-zh.json",
+      "bytes": 305462,
+      "sha256": "59aff213e63cc3b1ca2456f6725b8bf972ece6d275b3b0d1cd116a4c98ebc841",
+      "structure": {
+        "type": "object",
+        "topLevelKeys": [
+          "zh-CN",
+          "zh-TW",
+          "zh-HK"
+        ],
+        "perLanguage": {
+          "fields": [
+            "gateway",
+            "contextWindow",
+            "desktopMessages",
+            "dynamicMessages"
+          ],
+          "desktopMessagesEntries": 1319,
+          "dynamicMessagesEntries": 1,
+          "valueType": "string"
+        }
+      },
+      "purpose": "运行时动态补词层数据源（gateway/contextWindow/desktopMessages/dynamicMessages）；上游 build_dynamic_layer.py 据此生成 dynamic-zh-CN.js；安装器当前不按 catalog ID 合并",
+      "coverage": {
+        "status": "runtime-layer",
+        "reason": "不计入 catalog ID 覆盖率，按运行时文案匹配机制生效"
+      }
+    },
+    {
+      "name": "dynamic-zh-CN.js",
+      "bytes": 5495,
+      "sha256": "1efe9595bdc349a4602b0cf21b796ea346fc6010595ac5aedecc52ff6acd33f2",
+      "structure": {
+        "type": "javascript-iife",
+        "layerFlag": "__claudeZhDynamicLayer",
+        "dynamicMessages": 1
+      },
+      "purpose": "由 frontend-runtime-zh.json 的 zh-CN.dynamicMessages 生成；adapter.ts 将其追加到 shared-0 chunk 末尾，用于翻译 AI 生成/运行时文案",
+      "coverage": {
+        "status": "runtime-layer",
+        "reason": "附加入口 JS 的运行时补词层，不按 catalog ID 统计"
+      }
+    },
+    {
+      "name": "LICENSE",
+      "bytes": 1084,
+      "sha256": "e729f6cefd3599b6c02a6a1218b99e8742723d3d1e513b927656998e9d0732c0",
+      "structure": {
+        "type": "text",
+        "format": "MIT License"
+      },
+      "purpose": "上游 MIT 许可证原件（再分发所必需的版权与许可声明）",
+      "coverage": null
+    }
+  ],
+  "coverage": {
+    "baselineCatalogs": {
+      "main": 44173,
+      "frameShell": 3223,
+      "dynamic": 42,
+      "appEnUs": 2601,
+      "appZhHans": 2582,
+      "unionOfFive": 46654
+    },
+    "localDictionary": {
+      "entries": 59023,
+      "mainCatalogHit": 31226,
+      "mainCatalogTotal": 44173,
+      "percent": 70.69
+    },
+    "localPlusUpstreamFrontend": {
+      "mainCatalogHit": 43514,
+      "mainCatalogTotal": 44173,
+      "percent": 98.51
+    },
+    "adapterBuildCheck": {
+      "command": "node adapter.ts --asar <backup>/ion-dist-orig.asar --out <temp>/ion-check.asar --dict dict --app <backup>/app-orig.asar --out-app <temp>/app-check.asar",
+      "exitCode": 0,
+      "main": "43514/44173",
+      "frameShell": "3203/3223",
+      "dynamic": "42/42",
+      "dynamicLayer": {
+        "file": "assets/v1/shared-0-CZC98JTC.js",
+        "bytes": 5495
+      },
+      "appAsar": {
+        "keys": 2595,
+        "filledFromUpstream": 13,
+        "missingVsEnUS": 19
+      },
+      "ionDistHeaderHash": "db865c6203fe98c3eeb5ff67f74f2d8f3188bf8d26f1e3d82df66971b7a36a7f",
+      "appHeaderHash": "849db4c0109d773113d2c49df728af9d61097e03acd24ac1489c749118314790"
+    },
+    "method": [
+      "按未补丁 ion-dist.asar / app.asar 内的 ja-JP、en-US、zh-Hans catalog 消息 ID 与资源键求交集，值必须为非空字符串。",
+      "frontend-js-zh-CN.json 的目标为 JS defaultMessage 中出现且不属于主 catalog 的 686 个 JS-only ID。",
+      "desktop-extra-zh-CN.json 的目标为 /setup-desktop-3p 路由的静态 import 闭包（129 个 JS 文件）内 2732 个唯一消息 ID。",
+      "frontend-hardcoded-zh-CN.json 为字面量替换规则，按未补丁 JS 的精确字面量命中规则数统计，不能与按 ID 的词典覆盖率换算。"
+    ]
+  },
+  "notes": [
+    "所有上游资源文件均为 commit b57e76e692bf255ec2356dfd018f521e9a6c1d1e 的逐字节副本；README.md 与 MANIFEST.json 为本地新增。",
+    "frontend-hardcoded-zh-CN.json 的结构为 [source, target] 数组，与按消息 ID 索引的 JSON 字典不同，合并逻辑需单独处理。",
+    "statsig-zh-CN.json 在当前 20.10192.0.0 目标上不可激活；保留用于与包含 statsig catalog 的版本兼容。",
+    "frontend-runtime-zh.json 同时包含 zh-TW / zh-HK 数据，本目录重点为 zh-CN；dynamic-zh-CN.js 对应当前简体中文运行时补词层。",
+    "Claude Desktop 自动更新会替换包内 asar，目标版本变化后应重新计算覆盖率并更新本清单。"
+  ]
+}

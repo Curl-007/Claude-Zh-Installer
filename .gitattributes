@@ -1,0 +1,4 @@
+* text=auto
+
+# Upstream dictionary snapshot must stay byte-identical to MANIFEST.json hashes.
+dict/upstream/** -text
